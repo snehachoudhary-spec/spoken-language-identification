@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html>
+<head>
+
+<h1>
+<title>SPEECH DATA COLLECTION</title></h1>
+<style>
+
+body{font-family:Segoe UI;background:#0f172a;color:white;margin:0}
+.main{display:flex;padding:20px;gap:15px}
+.left,.right{background:#1e293b;padding:15px;border-radius:10px}
+.left{width:30%} .right{width:70%}
+input,select{width:95%;margin:6px;padding:8px;background:#334155;color:white;border:none}
+button{padding:10px;margin:5px;border:none;border-radius:5px;color:white;cursor:pointer}
+.start{background:#22c55e} .stop{background:#ef4444}
+.accept{background:#3b82f6} .re{background:#f59e0b}
+table{width:100%;margin-top:10px;border-collapse:collapse;font-size:12px}
+th{background:#334155} td{background:#0f172a;text-align:center}
+@keyframes blink {
+    0% { opacity: 1; }
+    50% { opacity: 0; }
+    100% { opacity: 1; }
+}
+
+#recIndicator{
+    font-size: 18px;
+    animation: blink 1s infinite;
+}
+</style>
+</head>
+<div style="margin-bottom:15px;">
+
+<button onclick="toggleInfo()"
+style="width:100%; background:#6366f1; color:white; padding:10px; border:none; border-radius:6px;">
+About Dataset
+</button>
+
+<div id="datasetInfo" style="display:none; margin-top:10px; background:#1e293b; padding:10px; border-radius:6px; font-size:13px; line-height:1.5;">
+
+<p>
+This dataset is being collected for research in Spoken Language Identification (LID).
+It contains speech samples in Hindi, English, and Dogri languages recorded from multiple speakers.
+</p>
+
+<p>
+Each recording is processed using signal preprocessing techniques such as normalization, silence removal,
+framing (25 ms), and Hamming windowing. Acoustic features including MFCC, delta, delta-delta, energy,
+and zero-crossing rate are extracted at the frame level.
+</p>
+
+<p>
+The dataset is organized hierarchically based on language, gender, age group, and speaker ID.
+This ensures diversity and robustness for training machine learning and deep learning models.
+</p>
+
+</div>
+
+</div>
+<body>
+<head><h1 align="center">SPEECH DATA COLLECTION</h1></head>
+<div class="main" align="center">
+
+<div class="left">
+<input id="name" placeholder="Name">
+<input id="age" placeholder="Age">
+<select id="gender"><option>Male</option><option>Female</option></select>
+<input id="place" placeholder="Place">
+<input id="email" placeholder="Email">
+<input id="qualification" placeholder="Qualification">
+<select id="language" onchange="updatePrompt()"><option>Hindi</option><option>English</option><option>Dogri</option></select>
+<p id="statusText">Idle</p>
+</div>
+
+<div class="right">
+
+<button class="start" onclick="startRecording()">Start</button>
+<button class="stop" onclick="stopRecording()">Stop</button>
+<div id="recIndicator" style="display:none; font-weight:bold; color:red;">● REC
+</div>
+<p id="timer">00:00</p>
+
+<audio id="audioPlayer" controls style="display:none;"></audio>
+
+<button id="acceptBtn" class="accept" onclick="uploadAudio()" disabled>Accept</button>
+<button id="rejectBtn" class="stop" onclick="rejectRecording()" disabled>Reject</button>
+<button id="rerecordBtn" class="re" onclick="reRecord()" disabled>Re-record</button>
+
+<img id="specImg" width="100%" style="display:none;">
+<p id="qualityText"></p>
+
+<h3>CSV Data</h3>
+<table id="csvTable"></table>
+
+</div>
+
+</div>
+<div style="margin-bottom:10px;">
+
+<h3>🗣 Please Read the Following Text:</h3>
+
+<div id="promptText" style="
+    background:#0f172a;
+    padding:12px;
+    border-radius:8px;
+    border-left:5px solid #22c55e;
+    font-size:14px;
+    line-height:1.6;
+">
+Loading text...
+</div>
+
+</div>
+
+<script>
+let mediaRecorder,audioChunks=[],recordedBlob;
+let timerInterval,seconds=0;
+function toggleInfo(){
+    let info = document.getElementById("datasetInfo");
+
+    if(info.style.display === "none"){
+        info.style.display = "block";
+    } else {
+        info.style.display = "none";
+    }
+}
+function updatePrompt(){
+
+    let lang = document.getElementById("language").value;
+
+    let text = "";
+
+    if(lang === "Hindi"){
+        text = "नमस्ते, मेरा नाम ____ है। मैं भारत से हूँ और मुझे विभिन्न भाषाएँ सीखना पसंद है। यह रिकॉर्डिंग भाषा पहचान प्रणाली के लिए है।";
+    }
+    else if(lang === "English"){
+        text = "Hello, my name is ____. I am from India and I enjoy learning different languages. This recording is for a language identification system.";
+    }
+    else if(lang === "Dogri"){
+        text = "नमस्कार, मेरा नां ____ ऐ। में भारत तों हां ते मिन्नू वख-वख भाषावां सिखणा पसंद ऐ। एह रिकॉर्डिंग भाषा पहचान प्रणाली वास्ते ऐ।";
+    }
+
+    document.getElementById("promptText").innerText = text;
+}
+
+function startRecording(){
+navigator.mediaDevices.getUserMedia({audio:true}).then(stream=>{
+mediaRecorder=new MediaRecorder(stream);
+audioChunks=[];
+mediaRecorder.ondataavailable=e=>audioChunks.push(e.data);
+mediaRecorder.onstop=handleStop;
+mediaRecorder.start();
+document.getElementById("recIndicator").style.display = "block";
+
+document.getElementById("statusText").innerText = "Recording in progress...";
+document.getElementById("statusText").style.color = "#22c55e";
+
+acceptBtn.disabled=true;
+rejectBtn.disabled=true;
+rerecordBtn.disabled=true;
+
+seconds=0;
+timerInterval=setInterval(()=>{
+seconds++;
+timer.innerText=seconds;
+},1000);
+});
+}
+
+function stopRecording(){
+mediaRecorder.stop();
+clearInterval(timerInterval);
+document.getElementById("statusText").innerText = "Recording stopped";
+document.getElementById("statusText").style.color = "#facc15";
+document.getElementById("recIndicator").style.display = "none";
+}
+
+function handleStop(){
+recordedBlob=new Blob(audioChunks,{type:'audio/webm'});
+audioPlayer.src=URL.createObjectURL(recordedBlob);
+audioPlayer.style.display="block";
+
+acceptBtn.disabled=false;
+rejectBtn.disabled=false;
+rerecordBtn.disabled=false;
+
+statusText.innerText="Ready";
+}
+
+function uploadAudio(){
+
+if(!recordedBlob){alert("Record first!");return;}
+
+let nameVal=document.getElementById("name").value.trim();
+if(nameVal===""){alert("Enter name");return;}
+
+const fd=new FormData();
+
+fd.append("audio",recordedBlob,"rec.webm");
+fd.append("name",nameVal);
+fd.append("age",document.getElementById("age").value);
+fd.append("gender",document.getElementById("gender").value);
+fd.append("place",document.getElementById("place").value);
+fd.append("email",document.getElementById("email").value);
+fd.append("qualification",document.getElementById("qualification").value);
+fd.append("language",document.getElementById("language").value);
+
+fetch("/upload",{method:"POST",body:fd})
+.then(r=>r.json())
+.then(d=>{
+if(d.error){alert(d.error);return;}
+
+specImg.src="/spectrograms/"+d.spectrogram;
+specImg.style.display="block";
+
+qualityText.innerText="Quality: "+d.quality;
+statusText.innerText="Saved | "+d.speaker_id;
+
+loadTable();
+});
+}
+
+function rejectRecording(){
+recordedBlob=null;
+audioChunks=[];
+audioPlayer.style.display="none";
+specImg.style.display="none";
+qualityText.innerText="";
+statusText.innerText="Rejected ❌";
+
+acceptBtn.disabled=true;
+rejectBtn.disabled=true;
+rerecordBtn.disabled=true;
+}
+
+function reRecord(){
+recordedBlob=null;
+audioChunks=[];
+audioPlayer.style.display="none";
+specImg.style.display="none";
+qualityText.innerText="";
+statusText.innerText="Re-record ready";
+
+acceptBtn.disabled=true;
+rejectBtn.disabled=true;
+rerecordBtn.disabled=true;
+
+timer.innerText="00:00";
+}
+
+function loadTable(){
+fetch("/get_data")
+.then(r=>r.json())
+.then(data=>{
+let table=document.getElementById("csvTable");
+if(data.length===0)return;
+
+let headers=Object.keys(data[0]);
+table.innerHTML="<tr>"+headers.map(h=>`<th>${h}</th>`).join("")+"</tr>";
+
+data.forEach(row=>{
+table.innerHTML+="<tr>"+headers.map(h=>`<td>${row[h]}</td>`).join("")+"</tr>";
+});
+});
+}
+window.onload = function(){
+    loadTable();
+    updatePrompt();  // 👈 IMPORTANT
+}
+window.onload=loadTable;
+</script>
+
+</body>
+</html>
